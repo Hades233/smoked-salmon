@@ -670,20 +670,35 @@ class BaseGazelleApi:
             RequestError: If edit fails.
         """
         current_details = await self.api_call("torrent", params={"id": torrent_id})
+        torrent = current_details["torrent"]
+
+        # Determine if this torrent has edition/remaster info.
+        # The "remaster" flag must be sent to preserve existing release metadata;
+        # without it, some Gazelle sites (e.g. DIC) clear edition fields to "Unknown".
+        is_remaster = bool(torrent.get("remastered")) or any(
+            (
+                torrent.get("remasterYear"),
+                (torrent.get("remasterTitle") or "").strip(),
+                (torrent.get("remasterRecordLabel") or "").strip(),
+                (torrent.get("remasterCatalogueNumber") or "").strip(),
+            )
+        )
+
         new_data = {
             "action": "takeedit",
             "torrentid": torrent_id,
             "type": 1,
             "groupremasters": 0,
-            "remaster_year": current_details["torrent"]["remasterYear"],
-            "remaster_title": current_details["torrent"]["remasterTitle"],
-            "remaster_record_label": current_details["torrent"]["remasterRecordLabel"],
-            "remaster_catalogue_number": current_details["torrent"]["remasterCatalogueNumber"],
-            "format": current_details["torrent"]["format"],
-            "bitrate": current_details["torrent"]["encoding"],
+            "remaster": is_remaster,
+            "remaster_year": torrent["remasterYear"],
+            "remaster_title": torrent["remasterTitle"],
+            "remaster_record_label": torrent["remasterRecordLabel"],
+            "remaster_catalogue_number": torrent["remasterCatalogueNumber"],
+            "format": torrent["format"],
+            "bitrate": torrent["encoding"],
             "other_bitrate": "",
-            "media": current_details["torrent"]["media"],
-            "release_desc": description_addition + current_details["torrent"]["description"],
+            "media": torrent["media"],
+            "release_desc": description_addition + torrent["description"],
             "auth": self.authkey,
         }
         url = self.base_url + "/torrents.php"
